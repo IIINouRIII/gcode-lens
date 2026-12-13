@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>G-code Lens — tests</title>
+<style>
+  body { margin: 0; padding: 32px 20px 60px; background: #0c1118; color: #e8eef6; font: 15px/1.6 ui-monospace, Menlo, Consolas, monospace; }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  h1 { font: 700 24px/1.2 Inter, system-ui, sans-serif; letter-spacing: -.02em; margin: 0 0 4px; }
+  p { color: #93a4b8; margin: 0 0 22px; }
+  #summary { padding: 12px 16px; border: 1px solid #223041; border-radius: 10px; margin-bottom: 18px; font-weight: 700; }
+  #summary.ok { color: #22d3a6; border-color: #22d3a6; }
+  #summary.bad { color: #ff7b72; border-color: #ff7b72; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: 7px 10px; border-bottom: 1px solid #18222f; display: flex; gap: 10px; }
+  li b { width: 22px; flex: none; }
+  li.ok b { color: #22d3a6; }
+  li.bad b { color: #ff7b72; }
+  li span { color: #c6d2e0; }
+  .note { margin-top: 24px; color: #6b7d92; font-size: 13px; }
+  iframe { width: 1200px; height: 900px; border: 0; position: absolute; left: -2200px; top: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>G-code Lens tests</h1>
+  <p>Parser, geometry, time model and a real page load. Serve the folder over http and open this page.</p>
+  <div id="summary">Running…</div>
+  <ul id="list"></ul>
+  <div class="note" id="note"></div>
+  <iframe id="frame" title="page under test"></iframe>
+</div>
+<script src="app.js"></script>
+<script>
+(function () {
+  'use strict';
+  var L = globalThis.GcodeLens;
+  var list = document.getElementById('list');
+  var summary = document.getElementById('summary');
+  var results = [];
+
+  function check(name, fn) {
+    try {
+      fn();
+      results.push({ name: name, ok: true });
+    } catch (err) {
+      results.push({ name: name, ok: false, error: err.message });
+    }
+  }
+  function eq(a, b, label) {
+    if (a !== b) throw new Error((label || 'value') + ': ' + a + ' !== ' + b);
+  }
+  function near(a, b, tol, label) {
+    if (Math.abs(a - b) > tol) throw new Error((label || 'value') + ': ' + a + ' is not near ' + b);
+  }
+  function ok(value, label) {
+    if (!value) throw new Error(label || 'not true');
+  }
+
+  check('classifies Prusa, Cura and Orca features', function () {
+    eq(L.classifyFeature('External perimeter'), 'outer');
+    eq(L.classifyFeature('Perimeter'), 'inner');
+    eq(L.classifyFeature('WALL-OUTER'), 'outer');
+    eq(L.classifyFeature('Internal infill'), 'infill');
+    eq(L.classifyFeature('Top solid infill'), 'solid');
+    eq(L.classifyFeature('Bridge infill'), 'bridge');
+    eq(L.classifyFeature('Support material'), 'support');
+    eq(L.classifyFeature('Skirt/Brim'), 'skirt');
+  });
+
+  check('absolute G-code gives one layer and 20 mm of wall', function () {
+    var r = L.parseGcode('G1 Z0.2\n;TYPE:External perimeter\nG1 X10 E1\nG1 X10 Y10 E2\n');
+    eq(r.layerCount, 1);
+    eq(r.features.find(function (f) { return f.key === 'outer'; }).path, 20);
+    eq(r.bounds.size.x, 10);
+    eq(r.bounds.size.y, 10);
+  });
+
+  check('relative moves and extrusion work', function () {
+    var r = L.parseGcode('G91\nM83\nG1 Z0.2\nG1 X10 E0.5\nG1 X10 E0.5');
+    eq(r.bounds.size.x, 20);
+    eq(r.filament.mm, 1);
+  });
+
+  check('retraction debt is removed from filament', function () {
+    var r = L.parseGcode('G1 Z0.2\nG1 X10 E2\nG1 E0.5\nG1 E2\nG1 X20 E3');
+    eq(r.retractions, 1);
+    eq(r.filament.mm, 3);
+  });
+
+  check('layer comments and Z values agree', function () {
+    var r = L.parseGcode(';LAYER_CHANGE\n;Z:0.2\nG1 X0 Y0 E1\nG1 X10 E2\n;LAYER_CHANGE\n;Z:0.4\nG1 X10 Y10 E3');
+    eq(r.layerCount, 2);
+    eq(r.layers[1].z, 0.4);
+  });
+
+  check('a quarter arc is 15.7 mm', function () {
+    var r = L.parseGcode('G1 Z0.2\nG1 X10 Y0\nG3 X0 Y10 I-10 J0 E1');
+    near(r.path.print, Math.PI * 5, 0.05, 'arc');
+  });
+
+  check('durations parse and format', function () {
+    eq(L.parseDurationText('1h 2m 3s'), 3723);
+    eq(L.formatDuration(3723), '1h 02m');
+    eq(L.formatDuration(634), '10m 34s');
+  });
+
+  check('CSV has one row per layer', function () {
+    var r = L.parseGcode('G1 Z0.2\nG1 X10 E1');
+    ok(L.toCSV(r).split('\n').length === 3);
+  });
+
+  function runDomChecks() {
+    return new Promise(function (resolve) {
+      var frame = document.getElementById('frame');
+      var started = Date.now();
+      frame.src = 'index.html?sample=1';
+      function poll() {
+        var doc;
+        try { doc = frame.contentDocument; } catch (err) { doc = null; }
+        if (doc && doc.getElementById('layerValue')) {
+          var layerText = doc.getElementById('layerValue').textContent;
+          var timeText = doc.getElementById('timeValue').textContent;
+          var work = doc.getElementById('work');
+          if (layerText === '50' && timeText !== '—' && work && !work.classList.contains('hidden')) {
+            try {
+              check('the page loads the sample and fills the report', function () {
+                eq(layerText, '50');
+                ok(/\d/.test(timeText), 'time');
+                eq(doc.getElementById('layerNow').textContent, '50');
+                ok(doc.querySelectorAll('#layerRows tr').length === 50, '50 table rows');
+                ok(doc.querySelectorAll('#featureBars .feature-row').length >= 4, 'feature rows');
+                ok(doc.getElementById('view').width > 100, 'viewer canvas');
+              });
+            } catch (err) {
+              results.push({ name: 'the page loads the sample and fills the report', ok: false, error: err.message });
+            }
+            resolve(true);
+            return;
+          }
+        }
+        if (Date.now() - started > 12000) {
+          results.push({ name: 'the page loads the sample and fills the report', ok: false, error: 'timed out waiting for the report' });
+          resolve(false);
+          return;
+        }
+        setTimeout(poll, 120);
+      }
+      poll();
+    });
+  }
+
+  runDomChecks().then(function () {
+    results.forEach(function (r) {
+      var li = document.createElement('li');
+      li.className = r.ok ? 'ok' : 'bad';
+      var mark = document.createElement('b');
+      mark.textContent = r.ok ? '✔' : '✖';
+      var text = document.createElement('span');
+      text.textContent = r.name + (r.ok ? '' : ' — ' + r.error);
+      li.appendChild(mark);
+      li.appendChild(text);
+      list.appendChild(li);
+    });
+    var failed = results.filter(function (r) { return !r.ok; }).length;
+    summary.className = failed ? 'bad' : 'ok';
+    summary.textContent = failed ? failed + ' failed of ' + results.length : 'All ' + results.length + ' checks passed';
+    document.getElementById('note').textContent = 'Core: app.js. Page: index.html?sample=1 in an iframe.';
+  });
+})();
+</script>
+</body>
+</html>

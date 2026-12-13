@@ -1,0 +1,11 @@
+{
+  "name": "gcode-lens",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Read a G-code file in the browser: layers, time, filament and feature preview.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/app.test.mjs"
+  },
+  "license": "MIT"
+}

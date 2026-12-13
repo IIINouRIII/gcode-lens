@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>G-code Lens — social card</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
+  body {
+    background: #0b1017; color: #e8eef6;
+    font-family: Inter, system-ui, "Segoe UI", Roboto, sans-serif;
+    display: grid; grid-template-columns: 1.15fr .85fr; align-items: center;
+    padding: 64px 68px; gap: 40px; position: relative;
+  }
+  body::before {
+    content: ""; position: absolute; inset: 0;
+    background:
+      radial-gradient(700px 420px at 92% 8%, rgba(245,165,36,.16), transparent 70%),
+      radial-gradient(600px 400px at 0% 100%, rgba(76,201,240,.10), transparent 70%);
+  }
+  .left { position: relative; }
+  .brand { display: flex; align-items: center; gap: 12px; font-weight: 750; font-size: 24px; letter-spacing: -.02em; }
+  .brand span { color: #f5a524; }
+  .brand svg { width: 32px; height: 32px; }
+  h1 { margin: 46px 0 16px; font-size: 66px; line-height: .98; letter-spacing: -.05em; font-weight: 790; }
+  h1 em { font-style: normal; color: #f5a524; }
+  p { margin: 0; color: #93a4b8; font-size: 22px; line-height: 1.45; max-width: 560px; }
+  .chips { display: flex; gap: 10px; margin-top: 30px; }
+  .chips span { font: 600 15px/1 ui-monospace, monospace; color: #c8d3e0; border: 1px solid #2b394b; background: #111925; border-radius: 999px; padding: 9px 14px; }
+  .chips span b { color: #f5a524; }
+  .url { margin-top: 34px; font: 500 15px/1 ui-monospace, monospace; color: #6f8094; }
+  .art { position: relative; justify-self: center; width: 400px; height: 400px; }
+  .plate {
+    position: absolute; inset: 42px; border: 2px solid #f5a524; border-radius: 3px;
+    background:
+      repeating-linear-gradient(45deg, rgba(76,201,240,.55) 0 2px, transparent 2px 9px),
+      repeating-linear-gradient(-45deg, rgba(139,124,246,.35) 0 1px, transparent 1px 13px),
+      #101820;
+    box-shadow: 0 30px 80px rgba(0,0,0,.55), inset 0 0 60px rgba(245,165,36,.08);
+    transform: perspective(800px) rotateX(56deg) rotateZ(-38deg);
+  }
+  .plate::before {
+    content: ""; position: absolute; inset: 14px; border: 2px solid rgba(255,209,102,.75);
+    background: repeating-linear-gradient(90deg, transparent 0 10px, rgba(76,201,240,.28) 10px 11px);
+  }
+  .plate::after {
+    content: ""; position: absolute; inset: 46px 26px;
+    border: 1px solid rgba(245,165,36,.35);
+    background: repeating-linear-gradient(0deg, transparent 0 7px, rgba(245,165,36,.22) 7px 8px);
+  }
+  .tag { position: absolute; left: 0; bottom: 0; font: 500 13px/1 ui-monospace, monospace; color: #6f8094; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="brand">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="43" cy="43" r="27" fill="none" stroke="#f5a524" stroke-width="11"/><path d="M64 64 L86 86" stroke="#f5a524" stroke-width="13" stroke-linecap="round"/><circle cx="43" cy="43" r="9" fill="#f5a524"/></svg>
+      G-code <span>Lens</span>
+    </div>
+    <h1>Read the<br>toolpath.<br>Know the <em>print</em>.</h1>
+    <p>Layers, print time, filament and feature share for any G-code file.</p>
+    <div class="chips"><span><b>50</b> layers</span><span><b>13m</b> estimate</span><span><b>1.07 m</b> filament</span></div>
+    <div class="url">iiinouriii.github.io/gcode-lens</div>
+  </div>
+  <div class="art">
+    <div class="plate"></div>
+    <div class="tag">layer 50 / 50 · 0.20 mm</div>
+  </div>
+</body>
+</html>
